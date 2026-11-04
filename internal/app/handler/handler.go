@@ -12,13 +12,15 @@ import (
 )
 
 type Handler struct {
-	Repo *repository.Repository
+	Repo       *repository.Repository
+	ServiceAPI repository.ServiceAPIDomain
+	UserAPI    repository.UserAPIDomain
 }
 
 const defaultMediaURL = "http://localhost:9000/media"
 
 func NewHandler(r *repository.Repository) *Handler {
-	return &Handler{Repo: r}
+	return &Handler{Repo: r, ServiceAPI: r, UserAPI: r}
 }
 
 func mediaURL() string {

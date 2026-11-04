@@ -39,6 +39,21 @@ func SetupRouter() *gin.Engine {
 	// Подключаем статику (картинки, css)
 	r.Static("/static", filepath.Join(root, "internal", "resourses"))
 
+	api := r.Group("/api")
+	{
+		api.GET("/services", h.GetServicesAPI)
+		api.GET("/services/draft", h.GetDraftAPI)
+		api.POST("/services", h.CreateDraftAPI)
+		api.PUT("/services/:id/publish", h.PublishServiceAPI)
+		api.DELETE("/services/:id", h.DeleteServiceAPI)
+		api.POST("/services/:id/like", h.SetServiceLikeAPI)
+		api.GET("/feed", h.GetFeedAPI)
+		api.GET("/feed/:id", h.GetFeedAPI)
+		api.POST("/users/register", h.RegisterUserAPI)
+		api.POST("/users/login", h.LoginStubAPI)
+		api.POST("/users/logout", h.LogoutStubAPI)
+	}
+
 	// Маршруты
 	r.GET("/", h.ServicesList)
 	r.GET("/services", h.ServicesList)

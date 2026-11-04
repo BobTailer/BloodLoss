@@ -18,12 +18,14 @@ const (
 )
 
 type User struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	Name      string    `gorm:"size:120;not null" json:"name"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Services  []Service `gorm:"foreignKey:CreatedBy;references:ID" json:"services,omitempty"`
-	Likes     []Like    `gorm:"foreignKey:UserID;references:ID" json:"likes,omitempty"`
+	ID           uint      `gorm:"primaryKey" json:"id"`
+	Name         string    `gorm:"size:120;not null" json:"name"`
+	Username     *string   `gorm:"size:150;uniqueIndex" json:"username,omitempty"`
+	PasswordHash string    `gorm:"size:255" json:"-"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	Services     []Service `gorm:"foreignKey:CreatedBy;references:ID" json:"services,omitempty"`
+	Likes        []Like    `gorm:"foreignKey:UserID;references:ID" json:"likes,omitempty"`
 }
 
 type Service struct {
@@ -37,7 +39,7 @@ type Service struct {
 	HbAfter          float64    `gorm:"not null;default:0" json:"hb_after"`
 	DateCreated      time.Time  `gorm:"not null" json:"date_created"`
 	DateFormation    *time.Time `gorm:"default:null" json:"date_formation,omitempty"`
-	CreatedBy        uint       `gorm:"not null" json:"created_by"`
+	CreatedBy        uint       `gorm:"not null;uniqueIndex:idx_services_one_draft_per_creator,where:status = 'черновик'" json:"created_by"`
 	Creator          User       `gorm:"foreignKey:CreatedBy;references:ID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"creator,omitempty"`
 	UpdatedAt        time.Time  `json:"updated_at"`
 	Likes            []Like     `gorm:"foreignKey:ServiceID;references:ID" json:"likes,omitempty"`

@@ -4,11 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"time"
 
 	"BloodLoss/internal/db"
 
+	"github.com/minio/minio-go/v7"
 	"gorm.io/gorm"
 )
 
@@ -35,18 +37,46 @@ type Order struct {
 
 type Repository struct {
 	DB                  *gorm.DB
+	MinIO               *minio.Client
+	MinIOBucket         string
 	SelectedOperationID int
 }
 
+func (r *Repository) DatabaseAvailable() bool {
+	return r.DB != nil
+}
+
+func (r *Repository) MediaStorageAvailable() bool {
+	return r.MinIO != nil
+}
+
 func NewRepository() *Repository {
-	repo := &Repository{SelectedOperationID: 1}
+	repo := &Repository{SelectedOperationID: 1, MinIOBucket: envOrDefault("MINIO_BUCKET", "bloodloss-media")}
 	gormDB, err := db.Connect()
 	if err != nil {
 		log.Printf("database unavailable, using fallback: %v", err)
+	} else {
+		repo.DB = gormDB
+	}
+
+	client, err := newMinIOClient()
+	if err != nil {
+		log.Printf("MinIO unavailable: %v", err)
 		return repo
 	}
-	repo.DB = gormDB
+	repo.MinIO = client
+	if err := repo.ensureMinIOBucket(); err != nil {
+		log.Printf("MinIO bucket unavailable: %v", err)
+		repo.MinIO = nil
+	}
 	return repo
+}
+
+func envOrDefault(name, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+		return value
+	}
+	return fallback
 }
 
 func fallbackOperations() []Operation {

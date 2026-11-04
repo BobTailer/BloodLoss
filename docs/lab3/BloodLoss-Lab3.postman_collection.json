@@ -1,0 +1,88 @@
+{
+  "info": {
+    "_postman_id": "5bbccedf-bdb4-4eca-9c34-bloodlosslab3",
+    "name": "BloodLoss - Lab 3 REST API",
+    "description": "10 requests covering published services, server-side filtering, MinIO upload, draft lifecycle, feed, likes, soft delete and user registration. Base URL defaults to http://localhost:8091.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8091" },
+    { "key": "serviceId", "value": "1" },
+    { "key": "feedId", "value": "1" },
+    { "key": "registeredUsername", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - GET published services",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/services" }
+    },
+    {
+      "name": "02 - GET services with Hb filter",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/services?min_hb_before=120&search=" }
+    },
+    {
+      "name": "03 - POST create/update draft (multipart + MinIO files)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "name", "value": "Тестовая операция API", "type": "text" },
+            { "key": "short_description", "value": "Черновик, созданный через REST API", "type": "text" },
+            { "key": "hb_before", "value": "124", "type": "text" },
+            { "key": "hb_after", "value": "98", "type": "text" },
+            { "key": "image", "type": "file", "src": "" },
+            { "key": "video", "type": "file", "src": "" }
+          ]
+        },
+        "url": "{{baseUrl}}/api/services"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) {", "  const body = pm.response.json();", "  pm.collectionVariables.set('serviceId', body.data.id);", "}"] } }]
+    },
+    {
+      "name": "04 - GET current user's draft",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/services/draft" }
+    },
+    {
+      "name": "05 - PUT publish own draft",
+      "request": { "method": "PUT", "header": [], "url": "{{baseUrl}}/api/services/{{serviceId}}/publish" }
+    },
+    {
+      "name": "06 - GET first feed item",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/feed" },
+      "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 200) {", "  const body = pm.response.json();", "  pm.collectionVariables.set('feedId', body.data.id);", "}"] } }]
+    },
+    {
+      "name": "07 - GET next feed item",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/feed/{{feedId}}?next=true" }
+    },
+    {
+      "name": "08 - POST like feed service",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"like\": 1\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/services/{{feedId}}/like"
+      }
+    },
+    {
+      "name": "09 - DELETE own service (soft delete)",
+      "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/services/{{serviceId}}" }
+    },
+    {
+      "name": "10 - POST register user",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{registeredUsername}}\",\n  \"name\": \"Lab 3 User\",\n  \"password\": \"BloodLoss-lab3-password\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/users/register"
+      },
+      "event": [{ "listen": "prerequest", "script": { "exec": ["pm.collectionVariables.set('registeredUsername', 'lab3-' + Date.now());"] } }]
+    }
+  ]
+}

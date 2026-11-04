@@ -1,0 +1,146 @@
+classDiagram
+    direction LR
+
+    class ServiceAPIHandler {
+        +GET /api/services(search,min_hb_before)
+        +GET /api/services/draft
+        +POST /api/services multipart
+        +PUT /api/services/:id/publish
+        +DELETE /api/services/:id
+        +POST /api/services/:id/like
+        +GET /api/feed
+        +GET /api/feed/:id?next=true
+    }
+
+    class UserAPIHandler {
+        +POST /api/users/register
+        +POST /api/users/login stub
+        +POST /api/users/logout stub
+        +CurrentUserID() singleton
+    }
+
+    class LegacyPageHandler {
+        +GET /services
+        +GET /add
+        +GET /operation/:id
+        +GET /order/:id
+    }
+
+    class ServiceAPIDomain {
+        <<interface>>
+        +ListPublishedAPI(search,minHb)
+        +GetPublishedServiceForFeed(id,next)
+        +GetDraftByUser(userId)
+        +ServiceLikedBy(userId,serviceId)
+        +MediaURL(key)
+        +RemoveMedia(key)
+        +CreateOrUpdateDraft(userId,data,files)
+        +PublishOwnDraft(userId,serviceId)
+        +SoftDeleteOwnService(userId,serviceId)
+        +SetServiceLike(userId,serviceId,liked)
+        +UploadServiceFile(file,kind) MinIO
+    }
+
+    class UserAPIDomain {
+        <<interface>>
+        +RegisterUser(username,name,passwordHash)
+    }
+
+    class GORMRepository {
+        +DB gorm.DB
+        +MinIO minio.Client
+        +DatabaseAvailable()
+        +MediaStorageAvailable()
+    }
+
+    class ServiceSerializer {
+        +ServicePayload
+        +is_mine: 0|1
+        +is_liked: 0|1
+    }
+
+    class UserSerializer {
+        +UserPayload
+        -password_hash
+    }
+
+    class UserModel {
+        +id uint PK
+        +name string NOT NULL
+        +username string UNIQUE nullable
+        -password_hash string
+        +created_at time
+        +updated_at time
+    }
+
+    class ServiceModel {
+        +id uint PK
+        +name string NOT NULL
+        +short_description string
+        +status string
+        +image_url string MinIO key
+        +video_url string MinIO key
+        +hb_before float64
+        +hb_after float64
+        +date_created time
+        +date_formation time nullable
+        +created_by uint FK
+        +updated_at time
+    }
+
+    class LikeModel {
+        +id uint PK
+        +user_id uint FK
+        +service_id uint FK
+        +created_at time
+        +UNIQUE user_id, service_id
+    }
+
+    class UsersTable {
+        <<table users>>
+    }
+    class ServicesTable {
+        <<table services>>
+    }
+    class LikesTable {
+        <<table likes>>
+    }
+
+    class ServicesPage {
+        <<templates/services.html>>
+    }
+    class AddPage {
+        <<templates/add.html>>
+    }
+    class OperationPage {
+        <<templates/operation.html>>
+    }
+    class FeedPage {
+        <<templates/order.html>>
+    }
+
+    ServiceAPIHandler ..> ServiceAPIDomain : service domain
+    UserAPIHandler ..> UserAPIDomain : user domain
+    LegacyPageHandler ..> GORMRepository : HTML workflows
+    ServiceAPIHandler ..> ServiceSerializer : response serialization
+    UserAPIHandler ..> UserSerializer : response serialization
+    GORMRepository ..|> ServiceAPIDomain : implements
+    GORMRepository ..|> UserAPIDomain : implements
+    GORMRepository ..> ServiceModel : GORM DML
+    GORMRepository ..> LikeModel : GORM DML
+    GORMRepository ..> UserModel : GORM DML
+    UserModel --> UsersTable : maps to
+    ServiceModel --> ServicesTable : maps to
+    LikeModel --> LikesTable : maps to
+    UserModel "1" --> "0..*" ServiceModel : creates
+    UserModel "1" --> "0..*" LikeModel : likes
+    ServiceModel "1" --> "0..*" LikeModel : receives
+
+    ServicesPage ..> LegacyPageHandler : GET /services
+    AddPage ..> LegacyPageHandler : GET /add
+    OperationPage ..> LegacyPageHandler : GET /operation/:id
+    FeedPage ..> LegacyPageHandler : GET /order/:id
+    ServicesPage ..> ServiceAPIHandler : SPA GET /api/services
+    FeedPage ..> ServiceAPIHandler : SPA GET /api/feed
+    AddPage ..> ServiceAPIHandler : SPA POST /api/services
+    OperationPage ..> ServiceAPIHandler : SPA PUT /api/services/:id/publish

@@ -6,6 +6,8 @@ erDiagram
     USERS {
         bigint id PK
         varchar name "NOT NULL, max 120"
+        varchar username "UNIQUE, nullable for legacy users"
+        varchar password_hash "hidden from JSON"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -33,4 +35,5 @@ erDiagram
     }
 
 %% Composite unique index: UNIQUE(user_id, service_id), so one user can like a service only once.
+%% Partial unique index: UNIQUE(services.created_by) WHERE status = 'черновик'.
 %% Service deletion is logical: status changes to 'удален'; the row remains in the table.

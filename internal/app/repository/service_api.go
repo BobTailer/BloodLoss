@@ -33,6 +33,7 @@ type ServiceAPIDomain interface {
 
 type UserAPIDomain interface {
 	RegisterUser(username, name, passwordHash string) (*db.User, error)
+	FindUserByUsername(username string) (*db.User, error)
 }
 
 var (
@@ -186,6 +187,17 @@ func (r *Repository) ServiceLikedBy(userID, serviceID uint) (bool, error) {
 		return false, err
 	}
 	return count > 0, nil
+}
+
+func (r *Repository) FindUserByUsername(username string) (*db.User, error) {
+	if r.DB == nil {
+		return nil, errors.New("database is not available")
+	}
+	var user db.User
+	if err := r.DB.Where("username = ?", username).First(&user).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
 }
 
 func (r *Repository) RegisterUser(username, name, passwordHash string) (*db.User, error) {

@@ -24,6 +24,16 @@ services:
       ADMINER_DESIGN: pepa-linha
       ADMINER_DEFAULT_SERVER: postgres
 
+  redis:
+    image: redis:7-alpine
+    container_name: bloodloss_redis
+    restart: unless-stopped
+    command: redis-server --requirepass redispassword --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
   minio:
     container_name: minio_storage
     image: minio/minio:latest
@@ -40,4 +50,5 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:
   minio-data:

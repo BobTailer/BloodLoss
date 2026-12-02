@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"BloodLoss/internal/app/auth"
 	"BloodLoss/internal/app/repository"
 	"BloodLoss/internal/db"
 
@@ -14,8 +15,11 @@ import (
 	"gorm.io/gorm"
 )
 
-func CurrentUserID() uint {
-	return 1
+func (h *Handler) currentUserID(ctx *gin.Context) uint {
+	if userID, ok := auth.UserID(ctx); ok {
+		return userID
+	}
+	return 0
 }
 
 type servicePayload struct {
@@ -62,6 +66,14 @@ func (h *Handler) serializeService(service db.Service, userID uint) servicePaylo
 	}
 }
 
+// GetServicesAPI godoc
+// @Summary Получить опубликованные услуги с фильтрацией
+// @Tags Services
+// @Produce json
+// @Param search query string false "Поиск по названию"
+// @Param min_hb_before query number false "Минимальный Hb до"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/services [get]
 func (h *Handler) GetServicesAPI(ctx *gin.Context) {
 	var minHb *float64
 	if value := strings.TrimSpace(ctx.Query("min_hb_before")); value != "" {
@@ -77,7 +89,7 @@ func (h *Handler) GetServicesAPI(ctx *gin.Context) {
 		apiFailure(ctx, http.StatusServiceUnavailable, "database is not available")
 		return
 	}
-	userID := CurrentUserID()
+	userID := h.currentUserID(ctx)
 	data := make([]servicePayload, 0, len(services))
 	for _, service := range services {
 		data = append(data, h.serializeService(service, userID))
@@ -85,6 +97,15 @@ func (h *Handler) GetServicesAPI(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": data})
 }
 
+// GetFeedAPI godoc
+// @Summary Получить элемент ленты
+// @Tags Feed
+// @Produce json
+// @Param id path int false "ID услуги"
+// @Param next query bool false "Следующая услуга после ID"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/feed [get]
+// @Router /api/feed/{id} [get]
 func (h *Handler) GetFeedAPI(ctx *gin.Context) {
 	id := uint(0)
 	next := false
@@ -106,11 +127,19 @@ func (h *Handler) GetFeedAPI(ctx *gin.Context) {
 		apiFailure(ctx, http.StatusServiceUnavailable, "database is not available")
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": h.serializeService(*service, CurrentUserID())})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": h.serializeService(*service, h.currentUserID(ctx))})
 }
 
+// GetDraftAPI godoc
+// @Summary Получить черновик текущего пользователя
+// @Tags Draft
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Router /api/services/draft [get]
 func (h *Handler) GetDraftAPI(ctx *gin.Context) {
-	service, err := h.ServiceAPI.GetDraftByUser(int(CurrentUserID()))
+	userID := h.currentUserID(ctx)
+	service, err := h.ServiceAPI.GetDraftByUser(int(userID))
 	if err != nil {
 		apiFailure(ctx, http.StatusServiceUnavailable, "database is not available")
 		return
@@ -119,9 +148,23 @@ func (h *Handler) GetDraftAPI(ctx *gin.Context) {
 		apiFailure(ctx, http.StatusNotFound, "draft not found")
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": h.serializeService(*service, CurrentUserID())})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": h.serializeService(*service, userID)})
 }
 
+// CreateDraftAPI godoc
+// @Summary Создать или обновить черновик
+// @Tags Draft
+// @Accept mpfd
+// @Produce json
+// @Security BearerAuth
+// @Param name formData string true "Название"
+// @Param short_description formData string false "Краткое описание"
+// @Param hb_before formData number false "Hb до"
+// @Param hb_after formData number false "Hb после"
+// @Param image formData file false "Изображение"
+// @Param video formData file false "Видео"
+// @Success 201 {object} map[string]interface{}
+// @Router /api/services [post]
 func (h *Handler) CreateDraftAPI(ctx *gin.Context) {
 	if !h.ServiceAPI.DatabaseAvailable() {
 		apiFailure(ctx, http.StatusServiceUnavailable, "database is not available")
@@ -157,7 +200,8 @@ func (h *Handler) CreateDraftAPI(ctx *gin.Context) {
 		return
 	}
 
-	oldDraft, err := h.ServiceAPI.GetDraftByUser(int(CurrentUserID()))
+	userID := h.currentUserID(ctx)
+	oldDraft, err := h.ServiceAPI.GetDraftByUser(int(userID))
 	if err != nil {
 		apiFailure(ctx, http.StatusServiceUnavailable, "could not load current draft")
 		return
@@ -199,7 +243,7 @@ func (h *Handler) CreateDraftAPI(ctx *gin.Context) {
 		}
 	}
 
-	service, err := h.ServiceAPI.CreateOrUpdateDraft(CurrentUserID(), name, description, hbBefore, hbAfter, imageKey, videoKey)
+	service, err := h.ServiceAPI.CreateOrUpdateDraft(userID, name, description, hbBefore, hbAfter, imageKey, videoKey)
 	if err != nil {
 		_ = h.ServiceAPI.RemoveMedia(ctx.Request.Context(), imageKey)
 		_ = h.ServiceAPI.RemoveMedia(ctx.Request.Context(), videoKey)
@@ -214,7 +258,7 @@ func (h *Handler) CreateDraftAPI(ctx *gin.Context) {
 			_ = h.ServiceAPI.RemoveMedia(ctx.Request.Context(), oldDraft.VideoURL)
 		}
 	}
-	ctx.JSON(http.StatusCreated, gin.H{"status": "success", "data": h.serializeService(*service, CurrentUserID())})
+	ctx.JSON(http.StatusCreated, gin.H{"status": "success", "data": h.serializeService(*service, userID)})
 }
 
 func parseOptionalNonNegativeFloat(raw string) (float64, error) {
@@ -228,12 +272,21 @@ func parseOptionalNonNegativeFloat(raw string) (float64, error) {
 	return value, nil
 }
 
+// PublishServiceAPI godoc
+// @Summary Опубликовать черновик пользователя
+// @Tags Services
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "ID услуги"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/services/{id}/publish [put]
 func (h *Handler) PublishServiceAPI(ctx *gin.Context) {
 	id, ok := parsePositiveID(ctx)
 	if !ok {
 		return
 	}
-	service, err := h.ServiceAPI.PublishOwnDraft(CurrentUserID(), id)
+	userID := h.currentUserID(ctx)
+	service, err := h.ServiceAPI.PublishOwnDraft(userID, id)
 	if err != nil {
 		if errors.Is(err, repository.ErrInvalidServiceTransition) {
 			apiFailure(ctx, http.StatusConflict, "only your draft can be published; published/deleted services cannot return to draft")
@@ -242,15 +295,24 @@ func (h *Handler) PublishServiceAPI(ctx *gin.Context) {
 		apiFailure(ctx, http.StatusServiceUnavailable, "database is not available")
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": h.serializeService(*service, CurrentUserID())})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": h.serializeService(*service, userID)})
 }
 
+// DeleteServiceAPI godoc
+// @Summary Мягко удалить свою услугу
+// @Tags Services
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "ID услуги"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/services/{id} [delete]
 func (h *Handler) DeleteServiceAPI(ctx *gin.Context) {
 	id, ok := parsePositiveID(ctx)
 	if !ok {
 		return
 	}
-	if err := h.ServiceAPI.SoftDeleteOwnService(CurrentUserID(), id); err != nil {
+	userID := h.currentUserID(ctx)
+	if err := h.ServiceAPI.SoftDeleteOwnService(userID, id); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			apiFailure(ctx, http.StatusNotFound, "service not found or not owned by current user")
 			return
@@ -261,6 +323,16 @@ func (h *Handler) DeleteServiceAPI(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "service marked as deleted"})
 }
 
+// SetServiceLikeAPI godoc
+// @Summary Поставить или отменить лайк
+// @Tags Likes
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "ID услуги"
+// @Param request body object true "like: 1 или 0"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/services/{id}/like [post]
 func (h *Handler) SetServiceLikeAPI(ctx *gin.Context) {
 	id, ok := parsePositiveID(ctx)
 	if !ok {
@@ -273,7 +345,8 @@ func (h *Handler) SetServiceLikeAPI(ctx *gin.Context) {
 		apiFailure(ctx, http.StatusBadRequest, "JSON body must contain like: 0 or like: 1")
 		return
 	}
-	if err := h.ServiceAPI.SetServiceLike(CurrentUserID(), id, *request.Like == 1); err != nil {
+	userID := h.currentUserID(ctx)
+	if err := h.ServiceAPI.SetServiceLike(userID, id, *request.Like == 1); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			apiFailure(ctx, http.StatusNotFound, "published service not found")
 			return
@@ -284,6 +357,14 @@ func (h *Handler) SetServiceLikeAPI(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": gin.H{"service_id": id, "is_liked": *request.Like}})
 }
 
+// RegisterUserAPI godoc
+// @Summary Зарегистрировать пользователя
+// @Tags Users
+// @Accept json
+// @Produce json
+// @Param request body object true "username, name, password"
+// @Success 201 {object} map[string]interface{}
+// @Router /api/users/register [post]
 func (h *Handler) RegisterUserAPI(ctx *gin.Context) {
 	var request struct {
 		Username string `json:"username" binding:"required"`
@@ -328,12 +409,63 @@ func publicUser(user *db.User) userPayload {
 	return userPayload{ID: user.ID, Name: user.Name, Username: username, CreatedAt: user.CreatedAt}
 }
 
-func (h *Handler) LoginStubAPI(ctx *gin.Context) {
-	ctx.JSON(http.StatusNotImplemented, gin.H{"status": "not_implemented", "message": "authentication will be implemented in Lab 4"})
+// LoginAPI godoc
+// @Summary Получить JWT-токен
+// @Tags Users
+// @Accept json
+// @Produce json
+// @Param request body object true "username, password"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/users/login [post]
+func (h *Handler) LoginAPI(ctx *gin.Context) {
+	var request struct {
+		Username string `json:"username" binding:"required"`
+		Password string `json:"password" binding:"required"`
+	}
+	if err := ctx.ShouldBindJSON(&request); err != nil {
+		apiFailure(ctx, http.StatusBadRequest, "username and password are required")
+		return
+	}
+
+	user, err := h.UserAPI.FindUserByUsername(strings.TrimSpace(request.Username))
+	if err != nil {
+		apiFailure(ctx, http.StatusUnauthorized, "invalid username or password")
+		return
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(request.Password)); err != nil {
+		apiFailure(ctx, http.StatusUnauthorized, "invalid username or password")
+		return
+	}
+
+	token, ttl, err := h.Auth.Generate(user.ID)
+	if err != nil {
+		apiFailure(ctx, http.StatusInternalServerError, "could not generate token")
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{
+		"status": "success",
+		"data": gin.H{
+			"access_token": token,
+			"token_type":   "Bearer",
+			"expires_in":   int(ttl.Seconds()),
+			"user":         publicUser(user),
+		},
+	})
 }
 
-func (h *Handler) LogoutStubAPI(ctx *gin.Context) {
-	ctx.JSON(http.StatusNotImplemented, gin.H{"status": "not_implemented", "message": "authentication will be implemented in Lab 4"})
+// LogoutAPI godoc
+// @Summary Отозвать JWT-токен
+// @Tags Users
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Router /api/users/logout [post]
+func (h *Handler) LogoutAPI(ctx *gin.Context) {
+	if err := h.Auth.Revoke(ctx); err != nil {
+		apiFailure(ctx, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "logged out"})
 }
 
 func parsePositiveID(ctx *gin.Context) (uint, bool) {

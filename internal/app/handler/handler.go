@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"BloodLoss/internal/app/auth"
 	"BloodLoss/internal/app/repository"
 	"fmt"
 	"net/http"
@@ -15,12 +16,13 @@ type Handler struct {
 	Repo       *repository.Repository
 	ServiceAPI repository.ServiceAPIDomain
 	UserAPI    repository.UserAPIDomain
+	Auth       *auth.Manager
 }
 
 const defaultMediaURL = "http://localhost:9000/media"
 
 func NewHandler(r *repository.Repository) *Handler {
-	return &Handler{Repo: r, ServiceAPI: r, UserAPI: r}
+	return &Handler{Repo: r, ServiceAPI: r, UserAPI: r, Auth: auth.NewManager()}
 }
 
 func mediaURL() string {
@@ -35,7 +37,7 @@ func (h *Handler) addLikeState(operations []repository.Operation) []repository.O
 		if count, err := h.Repo.CountLikesByService(operations[i].ID); err == nil {
 			operations[i].LikeCount = count
 		}
-		if liked, err := h.ServiceAPI.ServiceLikedBy(CurrentUserID(), uint(operations[i].ID)); err == nil {
+		if liked, err := h.ServiceAPI.ServiceLikedBy(1, uint(operations[i].ID)); err == nil {
 			operations[i].IsLiked = liked
 		}
 	}

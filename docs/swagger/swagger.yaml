@@ -1,0 +1,264 @@
+basePath: /
+host: localhost:8091
+info:
+  contact: {}
+  description: REST API for blood loss surgical services
+  title: BloodLoss API
+  version: "4.0"
+paths:
+  /api/feed:
+    get:
+      parameters:
+      - description: Следующая услуга после ID
+        in: query
+        name: next
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Получить элемент ленты
+      tags:
+      - Feed
+  /api/feed/{id}:
+    get:
+      parameters:
+      - description: ID услуги
+        in: path
+        name: id
+        type: integer
+      - description: Следующая услуга после ID
+        in: query
+        name: next
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Получить элемент ленты
+      tags:
+      - Feed
+  /api/services:
+    get:
+      parameters:
+      - description: Поиск по названию
+        in: query
+        name: search
+        type: string
+      - description: Минимальный Hb до
+        in: query
+        name: min_hb_before
+        type: number
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Получить опубликованные услуги с фильтрацией
+      tags:
+      - Services
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Название
+        in: formData
+        name: name
+        required: true
+        type: string
+      - description: Краткое описание
+        in: formData
+        name: short_description
+        type: string
+      - description: Hb до
+        in: formData
+        name: hb_before
+        type: number
+      - description: Hb после
+        in: formData
+        name: hb_after
+        type: number
+      - description: Изображение
+        in: formData
+        name: image
+        type: file
+      - description: Видео
+        in: formData
+        name: video
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Создать или обновить черновик
+      tags:
+      - Draft
+  /api/services/{id}:
+    delete:
+      parameters:
+      - description: ID услуги
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Мягко удалить свою услугу
+      tags:
+      - Services
+  /api/services/{id}/like:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID услуги
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 'like: 1 или 0'
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Поставить или отменить лайк
+      tags:
+      - Likes
+  /api/services/{id}/publish:
+    put:
+      parameters:
+      - description: ID услуги
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Опубликовать черновик пользователя
+      tags:
+      - Services
+  /api/services/draft:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Получить черновик текущего пользователя
+      tags:
+      - Draft
+  /api/users/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: username, password
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Получить JWT-токен
+      tags:
+      - Users
+  /api/users/logout:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Отозвать JWT-токен
+      tags:
+      - Users
+  /api/users/register:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: username, name, password
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Зарегистрировать пользователя
+      tags:
+      - Users
+securityDefinitions:
+  BearerAuth:
+    description: 'Enter: Bearer <JWT token>'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

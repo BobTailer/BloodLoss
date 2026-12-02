@@ -11,7 +11,8 @@
     { "key": "feedId", "value": "1" },
     { "key": "likeServiceId", "value": "1" },
     { "key": "likeValue", "value": "1" },
-    { "key": "registeredUsername", "value": "" }
+    { "key": "registeredUsername", "value": "" },
+    { "key": "accessToken", "value": "" }
   ],
   "item": [
     {
@@ -22,7 +23,7 @@
       "name": "02 - POST create/update draft (multipart + MinIO files)",
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
         "body": {
           "mode": "formdata",
           "formdata": [
@@ -40,11 +41,11 @@
     },
     {
       "name": "03 - GET current user's draft",
-      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/services/draft" }
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/services/draft" }
     },
     {
       "name": "04 - PUT publish own draft",
-      "request": { "method": "PUT", "header": [], "url": "{{baseUrl}}/api/services/{{serviceId}}/publish" }
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/services/{{serviceId}}/publish" }
     },
     {
       "name": "05 - GET feed",
@@ -55,7 +56,7 @@
       "name": "06 - POST like/unlike any published service",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
         "body": { "mode": "raw", "raw": "{\n  \"like\": {{likeValue}}\n}", "options": { "raw": { "language": "json" } } },
         "url": "{{baseUrl}}/api/services/{{likeServiceId}}/like"
       },
@@ -63,7 +64,7 @@
     },
     {
       "name": "07 - DELETE own service (soft delete)",
-      "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/services/{{serviceId}}" }
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/services/{{serviceId}}" }
     },
     {
       "name": "08 - POST register user",
@@ -80,7 +81,7 @@
       "event": [{ "listen": "prerequest", "script": { "exec": ["pm.collectionVariables.set('registeredUsername', 'lab3-' + Date.now());"] } }]
     },
     {
-      "name": "09 - POST login (Lab 4 stub; expect 501)",
+      "name": "09 - POST login (JWT)",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -90,13 +91,14 @@
           "options": { "raw": { "language": "json" } }
         },
         "url": "{{baseUrl}}/api/users/login"
-      }
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 200) {", "  const body = pm.response.json();", "  pm.collectionVariables.set('accessToken', body.data.access_token);", "}"] } }]
     },
     {
-      "name": "10 - POST logout (Lab 4 stub; expect 501)",
+      "name": "10 - POST logout (JWT blacklist)",
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
         "url": "{{baseUrl}}/api/users/logout"
       }
     }

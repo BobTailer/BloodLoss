@@ -11,6 +11,8 @@ import (
 	"BloodLoss/internal/app/repository"
 
 	"github.com/gin-gonic/gin"
+	swagFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
 func projectRoot() string {
@@ -39,19 +41,21 @@ func SetupRouter() *gin.Engine {
 	// Подключаем статику (картинки, css)
 	r.Static("/static", filepath.Join(root, "internal", "resourses"))
 
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swagFiles.Handler))
+
 	api := r.Group("/api")
 	{
-		api.GET("/services", h.GetServicesAPI)
-		api.GET("/services/draft", h.GetDraftAPI)
-		api.POST("/services", h.CreateDraftAPI)
-		api.PUT("/services/:id/publish", h.PublishServiceAPI)
-		api.DELETE("/services/:id", h.DeleteServiceAPI)
-		api.POST("/services/:id/like", h.SetServiceLikeAPI)
-		api.GET("/feed", h.GetFeedAPI)
-		api.GET("/feed/:id", h.GetFeedAPI)
+		api.GET("/services", h.Auth.OptionalAuth, h.GetServicesAPI)
+		api.GET("/services/draft", h.Auth.RequireAuth, h.GetDraftAPI)
+		api.POST("/services", h.Auth.RequireAuth, h.CreateDraftAPI)
+		api.PUT("/services/:id/publish", h.Auth.RequireAuth, h.PublishServiceAPI)
+		api.DELETE("/services/:id", h.Auth.RequireAuth, h.DeleteServiceAPI)
+		api.POST("/services/:id/like", h.Auth.RequireAuth, h.SetServiceLikeAPI)
+		api.GET("/feed", h.Auth.OptionalAuth, h.GetFeedAPI)
+		api.GET("/feed/:id", h.Auth.OptionalAuth, h.GetFeedAPI)
 		api.POST("/users/register", h.RegisterUserAPI)
-		api.POST("/users/login", h.LoginStubAPI)
-		api.POST("/users/logout", h.LogoutStubAPI)
+		api.POST("/users/login", h.LoginAPI)
+		api.POST("/users/logout", h.Auth.RequireAuth, h.LogoutAPI)
 	}
 
 	// Маршруты

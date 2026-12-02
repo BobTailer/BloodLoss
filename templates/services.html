@@ -25,9 +25,9 @@
                     </div>
                     <div class="card-summary">{{ .Description }}</div>
                     <div class="card-actions single-like-only">
-                        <button class="like-btn" type="button" aria-label="Поставить лайк" aria-pressed="false">
-                            <span class="like-icon" aria-hidden="true">&#9825;</span>
-                            <span class="like-count">0</span>
+                        <button class="like-btn{{if .IsLiked}} liked{{end}}" type="button" data-service-id="{{ .ID }}" aria-label="{{if .IsLiked}}Убрать лайк{{else}}Поставить лайк{{end}}" aria-pressed="{{ .IsLiked }}">
+                            <span class="like-icon" aria-hidden="true">{{if .IsLiked}}&#9829;{{else}}&#9825;{{end}}</span>
+                            <span class="like-count">{{ .LikeCount }}</span>
                         </button>
                         <form method="POST" action="/services/delete/{{ .ID }}" class="delete-form">
                             <button class="delete-btn" type="submit">Удалить</button>
@@ -43,16 +43,6 @@
         <a href="/add" class="nav-btn">Добавление</a>
         <a href="/services" class="nav-btn active">Плитка</a>
     </nav>
-    <script>
-        document.querySelectorAll('.like-btn').forEach(function (button) {
-            button.addEventListener('click', function () {
-                var liked = button.getAttribute('aria-pressed') === 'true';
-                button.setAttribute('aria-pressed', String(!liked));
-                button.querySelector('.like-icon').textContent = liked ? '\u2661' : '\u2665';
-                button.querySelector('.like-count').textContent = liked ? '0' : '1';
-                button.classList.toggle('liked', !liked);
-            });
-        });
-    </script>
+    <script src="/static/scripts/service-likes.js" defer></script>
 </body>
 </html>

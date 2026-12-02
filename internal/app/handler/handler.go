@@ -30,6 +30,18 @@ func mediaURL() string {
 	return defaultMediaURL
 }
 
+func (h *Handler) addLikeState(operations []repository.Operation) []repository.Operation {
+	for i := range operations {
+		if count, err := h.Repo.CountLikesByService(operations[i].ID); err == nil {
+			operations[i].LikeCount = count
+		}
+		if liked, err := h.ServiceAPI.ServiceLikedBy(CurrentUserID(), uint(operations[i].ID)); err == nil {
+			operations[i].IsLiked = liked
+		}
+	}
+	return operations
+}
+
 func (h *Handler) ServicesList(ctx *gin.Context) {
 	query := ctx.Query("search")
 	minHbStr := ctx.Query("min_hb")
@@ -46,6 +58,7 @@ func (h *Handler) ServicesList(ctx *gin.Context) {
 			operations = filtered
 		}
 	}
+	operations = h.addLikeState(operations)
 
 	ctx.HTML(http.StatusOK, "services.html", gin.H{
 		"operations": operations,
@@ -74,6 +87,7 @@ func (h *Handler) OrderDetail(ctx *gin.Context) {
 	if err != nil {
 		operations = h.Repo.GetOperations()
 	}
+	operations = h.addLikeState(operations)
 	ctx.HTML(http.StatusOK, "order.html", gin.H{
 		"operations": operations,
 		"mediaURL":   mediaURL(),

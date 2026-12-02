@@ -27,6 +27,8 @@ type Operation struct {
 	CreatedBy   int
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	LikeCount   int64
+	IsLiked     bool
 }
 
 type Order struct {
